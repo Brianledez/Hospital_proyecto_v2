@@ -6,6 +6,7 @@ interface AdminStats {
   totalAppointments: number;
   todayAppointments: number;
   appointmentsBySpecialty: { specialty: string; count: number }[];
+  appointmentsByStatus: { status: string; count: number }[];
 }
 
 interface AdminAppointment {
@@ -45,6 +46,7 @@ export function useAdminData() {
     totalAppointments: 0,
     todayAppointments: 0,
     appointmentsBySpecialty: [],
+    appointmentsByStatus: [],
   });
   const [appointments, setAppointments] = useState<AdminAppointment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -59,25 +61,36 @@ export function useAdminData() {
         supabase.from('patients').select('id', { count: 'exact', head: true }),
         supabase.from('appointments').select('id', { count: 'exact', head: true }),
         supabase.from('appointments').select('id', { count: 'exact', head: true }).gte('scheduled_at', `${today}T00:00:00`).lt('scheduled_at', `${tomorrow}T00:00:00`),
-        supabase.from('appointments').select('specialty_id, specialties(name)'),
+        supabase.from('appointments').select('status, specialty_id, specialties(name)'),
       ]);
 
       const specialtyCounts: Record<string, number> = {};
+      const statusCounts: Record<string, number> = {
+        completed: 0,
+        scheduled: 0,
+        cancelled: 0,
+        'no-show': 0,
+      };
       (specialtyResult.data || []).forEach((apt: Record<string, unknown>) => {
         const specialty = apt.specialties as { name: string } | null;
         const name = specialty?.name || 'Sin especialidad';
         specialtyCounts[name] = (specialtyCounts[name] || 0) + 1;
+        const status = apt.status as string;
+        statusCounts[status] = (statusCounts[status] || 0) + 1;
       });
 
       const appointmentsBySpecialty = Object.entries(specialtyCounts)
         .map(([specialty, count]) => ({ specialty, count }))
         .sort((a, b) => b.count - a.count);
+      const appointmentsByStatus = Object.entries(statusCounts)
+        .map(([status, count]) => ({ status, count }));
 
       setStats({
         totalPatients: patientsResult.count || 0,
         totalAppointments: appointmentsResult.count || 0,
         todayAppointments: todayResult.count || 0,
         appointmentsBySpecialty,
+        appointmentsByStatus,
       });
     } catch (err) {
       console.error('Error fetching stats:', err);

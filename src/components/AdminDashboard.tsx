@@ -88,6 +88,7 @@ interface DoctorAvailabilityRow {
   id: number;
   first_name: string;
   last_name: string;
+  status: 'active' | 'inactive';
   specialty_id: number;
   specialty_name: string;
   day_limit: number;
@@ -114,6 +115,12 @@ interface AdminPatientFormData {
 
 const CARACAS_TIME_ZONE = 'America/Caracas';
 const MANUAL_APPOINTMENT_DURATION_MINUTES = 30;
+const APPOINTMENT_STATUS_CHART_CONFIG = [
+  { status: 'completed', label: 'Completadas', color: 'bg-emerald-500' },
+  { status: 'scheduled', label: 'Programadas', color: 'bg-blue-500' },
+  { status: 'cancelled', label: 'Canceladas', color: 'bg-rose-500' },
+  { status: 'no-show', label: 'No asistió', color: 'bg-amber-500' },
+];
 
 function getCaracasDate(date = new Date()): string {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -365,6 +372,19 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [availabilitySavingDoctorId, setAvailabilitySavingDoctorId] = useState<number | null>(null);
+  const [availabilityRefresh, setAvailabilityRefresh] = useState(0);
+  const [availabilityScheduleDoctorId, setAvailabilityScheduleDoctorId] = useState<number | null>(null);
+  const [availabilityScheduleForm, setAvailabilityScheduleForm] = useState({
+    dayOfWeek: '1',
+    shift: 'day' as 'day' | 'night',
+    startTime: '08:00',
+    endTime: '14:00',
+  });
+  const [availabilityExistingSchedules, setAvailabilityExistingSchedules] = useState<DoctorAvailabilitySchedule[]>([]);
+  const [availabilityExistingSchedulesLoading, setAvailabilityExistingSchedulesLoading] = useState(false);
+  const [availabilityExistingSchedulesError, setAvailabilityExistingSchedulesError] = useState<string | null>(null);
+  const [availabilityScheduleSaving, setAvailabilityScheduleSaving] = useState(false);
+  const [availabilityStatusSavingDoctorId, setAvailabilityStatusSavingDoctorId] = useState<number | null>(null);
 
   const fetchAppointmentRequests = useCallback(async () => {
     setRequestsLoading(true);
@@ -488,8 +508,8 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
       const [doctorsResult, schedulesResult, appointmentsResult] = await Promise.all([
         supabase
           .from('doctors')
-          .select('id, first_name, last_name, specialty_id, max_appointments_day, max_appointments_night, specialty:specialties(name)')
-          .eq('status', 'active')
+          .select('id, first_name, last_name, status, specialty_id, max_appointments_day, max_appointments_night, specialty:specialties(name)')
+          .in('status', ['active', 'inactive'])
           .order('first_name'),
         supabase
           .from('doctor_schedules')
@@ -540,6 +560,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
           id: doctor.id as number,
           first_name: doctor.first_name as string,
           last_name: doctor.last_name as string,
+          status: doctor.status as 'active' | 'inactive',
           specialty_id: doctor.specialty_id as number,
           specialty_name: specialtyName || 'Sin especialidad',
           day_limit: (doctor.max_appointments_day as number | null) ?? 12,
@@ -558,7 +579,41 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
     return () => {
       active = false;
     };
-  }, [availabilityDate, view]);
+  }, [availabilityDate, availabilityRefresh, view]);
+
+  useEffect(() => {
+    if (availabilityScheduleDoctorId === null) {
+      setAvailabilityExistingSchedules([]);
+      setAvailabilityExistingSchedulesError(null);
+      setAvailabilityExistingSchedulesLoading(false);
+      return;
+    }
+
+    let active = true;
+    const fetchExistingSchedules = async () => {
+      setAvailabilityExistingSchedulesLoading(true);
+      setAvailabilityExistingSchedulesError(null);
+      const { data, error: schedulesError } = await supabase
+        .from('doctor_schedules')
+        .select('doctor_id, shift, start_time, end_time')
+        .eq('doctor_id', availabilityScheduleDoctorId)
+        .eq('day_of_week', Number(availabilityScheduleForm.dayOfWeek));
+
+      if (!active) return;
+      if (schedulesError) {
+        setAvailabilityExistingSchedules([]);
+        setAvailabilityExistingSchedulesError(schedulesError.message);
+      } else {
+        setAvailabilityExistingSchedules((data || []) as DoctorAvailabilitySchedule[]);
+      }
+      setAvailabilityExistingSchedulesLoading(false);
+    };
+
+    void fetchExistingSchedules();
+    return () => {
+      active = false;
+    };
+  }, [availabilityScheduleDoctorId, availabilityScheduleForm.dayOfWeek]);
 
   const saveDoctorAppointmentLimits = async (doctor: DoctorAvailabilityRow) => {
     if (
@@ -586,6 +641,71 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
       setToast({ message: `Cupos de Dr. ${doctor.first_name} ${doctor.last_name} actualizados.`, type: 'success' });
     }
     setAvailabilitySavingDoctorId(null);
+  };
+
+  const saveDoctorSchedule = async (doctor: DoctorAvailabilityRow) => {
+    if (
+      !availabilityScheduleForm.startTime ||
+      !availabilityScheduleForm.endTime ||
+      availabilityScheduleForm.startTime >= availabilityScheduleForm.endTime
+    ) {
+      setToast({ message: 'La hora de inicio debe ser anterior a la hora de fin.', type: 'error' });
+      return;
+    }
+
+    const startMinutes = timeToMinutes(availabilityScheduleForm.startTime);
+    const endMinutes = timeToMinutes(availabilityScheduleForm.endTime);
+    const conflictingSchedule = availabilityExistingSchedules.find((schedule) =>
+      startMinutes < timeToMinutes(schedule.end_time) &&
+      endMinutes > timeToMinutes(schedule.start_time),
+    );
+    if (conflictingSchedule) {
+      setToast({
+        message: `Se cruza con el turno ${conflictingSchedule.shift === 'day' ? 'día' : 'noche'} (${conflictingSchedule.start_time.slice(0, 5)}–${conflictingSchedule.end_time.slice(0, 5)}). Puedes agregar otro horario ese día si no se superponen.`,
+        type: 'error',
+      });
+      return;
+    }
+
+    setAvailabilityScheduleSaving(true);
+    const { error: scheduleError } = await supabase.rpc('admin_add_doctor_schedule', {
+      p_doctor_id: doctor.id,
+      p_day_of_week: Number(availabilityScheduleForm.dayOfWeek),
+      p_shift: availabilityScheduleForm.shift,
+      p_start_time: availabilityScheduleForm.startTime,
+      p_end_time: availabilityScheduleForm.endTime,
+    });
+
+    if (scheduleError) {
+      setToast({ message: scheduleError.message, type: 'error' });
+    } else {
+      setToast({ message: `Horario agregado para Dr. ${doctor.first_name} ${doctor.last_name}.`, type: 'success' });
+      setAvailabilityScheduleDoctorId(null);
+      setAvailabilityRefresh((current) => current + 1);
+    }
+    setAvailabilityScheduleSaving(false);
+  };
+
+  const toggleDoctorStatus = async (doctor: DoctorAvailabilityRow) => {
+    const nextStatus = doctor.status === 'active' ? 'inactive' : 'active';
+    setAvailabilityStatusSavingDoctorId(doctor.id);
+    const { error: statusError } = await supabase.rpc('admin_set_doctor_status', {
+      p_doctor_id: doctor.id,
+      p_status: nextStatus,
+    });
+
+    if (statusError) {
+      setToast({ message: statusError.message, type: 'error' });
+    } else {
+      setToast({
+        message: `Dr. ${doctor.first_name} ${doctor.last_name}: ${nextStatus === 'active' ? 'activo' : 'inactivo'}.`,
+        type: 'success',
+      });
+      setAvailabilityDoctors((previous) => previous.map((item) =>
+        item.id === doctor.id ? { ...item, status: nextStatus } : item,
+      ));
+    }
+    setAvailabilityStatusSavingDoctorId(null);
   };
 
   useEffect(() => {
@@ -1229,38 +1349,82 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
               </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-100 overflow-hidden">
-              <div className="p-4 border-b border-slate-100">
-                <h3 className="text-base font-semibold text-slate-900">Citas por Especialidad</h3>
-                <p className="text-sm text-slate-500">Distribución de citas médicas</p>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="bg-white rounded-xl border border-slate-100 overflow-hidden">
+                <div className="p-4 border-b border-slate-100">
+                  <h3 className="text-base font-semibold text-slate-900">Citas por Especialidad</h3>
+                  <p className="text-sm text-slate-500">Distribución de citas médicas</p>
+                </div>
+                <div className="p-4">
+                  {stats.appointmentsBySpecialty.length > 0 ? (
+                    <div className="space-y-4">
+                      {stats.appointmentsBySpecialty.map((item, index) => {
+                        const maxCount = stats.appointmentsBySpecialty[0]?.count || 1;
+                        const percentage = (item.count / maxCount) * 100;
+                        const colors = ['from-blue-500 to-blue-600', 'from-emerald-500 to-emerald-600', 'from-purple-500 to-purple-600', 'from-amber-500 to-orange-500', 'from-rose-500 to-rose-600'];
+                        const colorClass = colors[index % colors.length];
+                        return (
+                          <div key={item.specialty} className="space-y-2">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="font-medium text-slate-700">{item.specialty}</span>
+                              <span className="text-slate-500">{item.count} citas</span>
+                            </div>
+                            <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
+                              <div className={`h-full bg-gradient-to-r ${colorClass} rounded-full transition-all duration-500`} style={{ width: `${percentage}%` }} />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 text-slate-500">
+                      <BarChart3 className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                      <p>No hay datos de especialidades</p>
+                    </div>
+                  )}
+                </div>
               </div>
-              <div className="p-4">
-                {stats.appointmentsBySpecialty.length > 0 ? (
-                  <div className="space-y-4">
-                    {stats.appointmentsBySpecialty.map((item, index) => {
-                      const maxCount = stats.appointmentsBySpecialty[0]?.count || 1;
-                      const percentage = (item.count / maxCount) * 100;
-                      const colors = ['from-blue-500 to-blue-600', 'from-emerald-500 to-emerald-600', 'from-purple-500 to-purple-600', 'from-amber-500 to-orange-500', 'from-rose-500 to-rose-600'];
-                      const colorClass = colors[index % colors.length];
-                      return (
-                        <div key={item.specialty} className="space-y-2">
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="font-medium text-slate-700">{item.specialty}</span>
-                            <span className="text-slate-500">{item.count} citas</span>
+
+              <div className="bg-white rounded-xl border border-slate-100 overflow-hidden">
+                <div className="p-4 border-b border-slate-100">
+                  <h3 className="text-base font-semibold text-slate-900">Cumplimiento de citas</h3>
+                  <p className="text-sm text-slate-500">Estado de todas las citas registradas</p>
+                </div>
+                <div className="p-4">
+                  {stats.totalAppointments > 0 ? (
+                    <div className="space-y-4">
+                      {APPOINTMENT_STATUS_CHART_CONFIG.map((item) => {
+                        const count = stats.appointmentsByStatus.find(
+                          (appointment) => appointment.status === item.status,
+                        )?.count || 0;
+                        const percentage = (count / stats.totalAppointments) * 100;
+                        return (
+                          <div key={item.status} className="space-y-1.5">
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="font-medium text-slate-700">{item.label}</span>
+                              <span className="text-slate-500">{count} ({Math.round(percentage)}%)</span>
+                            </div>
+                            <div
+                              className="h-3 overflow-hidden rounded-full bg-slate-100"
+                              role="img"
+                              aria-label={`${item.label}: ${count} citas, ${Math.round(percentage)} por ciento`}
+                            >
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${item.color}`}
+                                style={{ width: `${percentage}%` }}
+                              />
+                            </div>
                           </div>
-                          <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
-                            <div className={`h-full bg-gradient-to-r ${colorClass} rounded-full transition-all duration-500`} style={{ width: `${percentage}%` }} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="text-center py-8 text-slate-500">
-                    <BarChart3 className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                    <p>No hay datos de especialidades</p>
-                  </div>
-                )}
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="py-8 text-center text-slate-500">
+                      <BarChart3 className="mx-auto mb-3 h-12 w-12 opacity-50" />
+                      <p>Aún no hay citas registradas.</p>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -1304,7 +1468,7 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
             )}
             {!availabilityLoading && !availabilityError && availabilityDoctors.length === 0 && (
               <div className="rounded-xl border border-slate-100 bg-white p-8 text-center text-slate-500">
-                No hay médicos activos registrados.
+                No hay médicos registrados.
               </div>
             )}
 
@@ -1315,8 +1479,9 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                   const nightSchedules = doctor.schedules.filter((schedule) => schedule.shift === 'night');
                   const hasSchedule = doctor.schedules.length > 0;
                   const hasRemainingCapacity =
-                    (daySchedules.length > 0 && doctor.day_count < doctor.day_limit) ||
-                    (nightSchedules.length > 0 && doctor.night_count < doctor.night_limit);
+                    doctor.status === 'active' &&
+                    ((daySchedules.length > 0 && doctor.day_count < doctor.day_limit) ||
+                    (nightSchedules.length > 0 && doctor.night_count < doctor.night_limit));
                   return (
                     <article key={doctor.id} className="overflow-hidden rounded-xl border border-slate-100 bg-white">
                       <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-4">
@@ -1324,19 +1489,41 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                           <h3 className="font-semibold text-slate-900">Dr. {doctor.first_name} {doctor.last_name}</h3>
                           <p className="text-sm text-slate-500">{doctor.specialty_name}</p>
                         </div>
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${
-                          hasRemainingCapacity
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : hasSchedule
-                              ? 'bg-amber-50 text-amber-700'
-                              : 'bg-slate-100 text-slate-500'
-                        }`}>
-                          {hasRemainingCapacity
-                            ? 'Con horario y cupo'
-                            : hasSchedule
-                              ? 'Cupo agotado esa fecha'
-                              : 'Sin horario esa fecha'}
-                        </span>
+                        <div className="flex flex-col items-end gap-2">
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                            doctor.status === 'inactive'
+                              ? 'bg-rose-50 text-rose-700'
+                              : hasRemainingCapacity
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : hasSchedule
+                                  ? 'bg-amber-50 text-amber-700'
+                                  : 'bg-slate-100 text-slate-500'
+                          }`}>
+                            {doctor.status === 'inactive'
+                              ? 'Inactivo'
+                              : hasRemainingCapacity
+                                ? 'Con horario y cupo'
+                                : hasSchedule
+                                  ? 'Cupo agotado esa fecha'
+                                  : 'Sin horario esa fecha'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void toggleDoctorStatus(doctor)}
+                            disabled={availabilityStatusSavingDoctorId === doctor.id}
+                            className={`rounded-lg px-3 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-60 ${
+                              doctor.status === 'active'
+                                ? 'border border-rose-200 text-rose-700 hover:bg-rose-50'
+                                : 'border border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                            }`}
+                          >
+                            {availabilityStatusSavingDoctorId === doctor.id
+                              ? 'Actualizando...'
+                              : doctor.status === 'active'
+                                ? 'Desactivar médico'
+                                : 'Activar médico'}
+                          </button>
+                        </div>
                       </div>
 
                       <div className="grid gap-3 p-4 sm:grid-cols-2">
@@ -1379,6 +1566,118 @@ const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                             </label>
                           </div>
                         ))}
+                      </div>
+
+                      <div className="border-t border-slate-100 px-4 py-3">
+                        {availabilityScheduleDoctorId === doctor.id ? (
+                          <div className="space-y-3 rounded-lg bg-slate-50 p-3">
+                            <h4 className="text-sm font-semibold text-slate-800">Agregar horario semanal</h4>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <label className="text-xs font-medium text-slate-600">
+                                Día
+                                <select
+                                  value={availabilityScheduleForm.dayOfWeek}
+                                  onChange={(event) => setAvailabilityScheduleForm((form) => ({ ...form, dayOfWeek: event.target.value }))}
+                                  className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                                >
+                                  <option value="1">Lunes</option>
+                                  <option value="2">Martes</option>
+                                  <option value="3">Miércoles</option>
+                                  <option value="4">Jueves</option>
+                                  <option value="5">Viernes</option>
+                                  <option value="6">Sábado</option>
+                                  <option value="7">Domingo</option>
+                                </select>
+                              </label>
+                              <label className="text-xs font-medium text-slate-600">
+                                Turno
+                                <select
+                                  value={availabilityScheduleForm.shift}
+                                  onChange={(event) => setAvailabilityScheduleForm((form) => ({ ...form, shift: event.target.value as 'day' | 'night' }))}
+                                  className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                                >
+                                  <option value="day">Día</option>
+                                  <option value="night">Noche</option>
+                                </select>
+                              </label>
+                              <label className="text-xs font-medium text-slate-600">
+                                Desde
+                                <input
+                                  type="time"
+                                  value={availabilityScheduleForm.startTime}
+                                  onChange={(event) => setAvailabilityScheduleForm((form) => ({ ...form, startTime: event.target.value }))}
+                                  required
+                                  className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                                />
+                              </label>
+                              <label className="text-xs font-medium text-slate-600">
+                                Hasta
+                                <input
+                                  type="time"
+                                  value={availabilityScheduleForm.endTime}
+                                  onChange={(event) => setAvailabilityScheduleForm((form) => ({ ...form, endTime: event.target.value }))}
+                                  required
+                                  className="mt-1 block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900"
+                                />
+                              </label>
+                            </div>
+                            <div className="text-xs text-slate-600">
+                              <p className="font-medium">Horarios ya registrados para ese día:</p>
+                              {availabilityExistingSchedulesLoading ? (
+                                <p className="mt-1">Consultando...</p>
+                              ) : availabilityExistingSchedulesError ? (
+                                <p role="alert" className="mt-1 text-red-600">
+                                  No se pudieron consultar: {availabilityExistingSchedulesError}
+                                </p>
+                              ) : availabilityExistingSchedules.length > 0 ? (
+                                <ul className="mt-1 flex flex-wrap gap-2">
+                                  {availabilityExistingSchedules.map((schedule) => (
+                                    <li
+                                      key={`${schedule.shift}-${schedule.start_time}-${schedule.end_time}`}
+                                      className="rounded bg-white px-2 py-1"
+                                    >
+                                      {schedule.shift === 'day' ? 'Día' : 'Noche'} {schedule.start_time.slice(0, 5)}–{schedule.end_time.slice(0, 5)}
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <p className="mt-1">No tiene horarios ese día.</p>
+                              )}
+                            </div>
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setAvailabilityScheduleDoctorId(null)}
+                                disabled={availabilityScheduleSaving}
+                                className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-white disabled:opacity-60"
+                              >
+                                Cancelar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void saveDoctorSchedule(doctor)}
+                                disabled={
+                                  availabilityScheduleSaving ||
+                                  availabilityExistingSchedulesLoading ||
+                                  Boolean(availabilityExistingSchedulesError) ||
+                                  availabilityScheduleForm.startTime >= availabilityScheduleForm.endTime
+                                }
+                                className="rounded-lg bg-teal-600 px-3 py-2 text-sm font-medium text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                {availabilityScheduleSaving ? 'Guardando...' : 'Agregar horario'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setAvailabilityScheduleDoctorId(doctor.id)}
+                            className="flex items-center gap-2 text-sm font-medium text-teal-700 hover:text-teal-900"
+                          >
+                            <Plus className="h-4 w-4" />
+                            Agregar horario semanal
+                          </button>
+                        )}
                       </div>
 
                       <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-4 py-3">

@@ -1,160 +1,243 @@
-import { useNavigate } from 'react-router-dom';
 import React from 'react';
-import { Heart, Calendar, Clock, Users, CheckCircle, ArrowRight, LogIn, ClipboardList } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowDown,
+  ArrowRight,
+  BookOpen,
+  Calendar,
+  CheckCircle,
+  ClipboardList,
+  Clock,
+  Heart,
+  Landmark,
+  LogIn,
+  Users,
+} from 'lucide-react';
 
 const LandingPage: React.FC = () => {
   const navigate = useNavigate();
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-blue-50/30">
-      {/* Header */}
-      <header className="bg-white/80 backdrop-blur-xl border-b border-slate-200/60 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2.5">
-          <div className="grid grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-4">
-            <div className="flex justify-start">
-              <img
-                src="/images/logo-hospital-vargas.png"
-                alt="Hospital José María Vargas"
-                className="h-12 w-12 object-contain sm:h-16 sm:w-16"
-              />
-            </div>
-            <div className="text-center">
-              <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">MediCitas</h1>
-              <p className="text-[10px] text-slate-500 sm:text-xs">Sistema de Citas Médicas</p>
-            </div>
-            <div className="flex justify-end">
-              <img
-                src="/images/logo-asociacion-clinicas-venezolanas.png"
-                alt="Asociación Venezolana de Clínicas y Hospitales"
-                className="h-12 w-20 object-contain sm:h-16 sm:w-32"
-              />
+    <div className="min-h-screen bg-[#f7f8f6] text-slate-900">
+      <header className="sticky top-0 z-50 bg-[#287a3e] text-white shadow-sm">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <img
+              src="/images/logo-asociacion-clinicas-venezolanas.png"
+              alt="Hospital Vargas de Caracas"
+              className="h-12 w-12 rounded-full bg-white p-1 object-contain sm:h-14 sm:w-14"
+            />
+            <div>
+              <p className="text-sm font-bold tracking-tight text-white sm:text-base">
+                Hospital Vargas de Caracas
+              </p>
+              <p className="text-xs text-[#e1f0e2]">MediCitas · Sistema de citas médicas</p>
             </div>
           </div>
+          <nav className="flex items-center gap-2 sm:gap-3">
+            <a
+              href="#historia"
+              className="hidden px-3 py-2 text-sm font-medium text-white/90 transition hover:text-white sm:inline-flex"
+            >
+              Nuestra historia
+            </a>
+            <button
+              onClick={() => navigate('/ingresar')}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/50 px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/10 sm:px-4"
+            >
+              <LogIn className="h-4 w-4" />
+              Ingresar
+            </button>
+          </nav>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-cyan-700">
-        <div className="absolute inset-0 bg-[url('data:image/svg+xml,%3Csvg%20width%3D%2260%22%20height%3D%2260%22%20viewBox%3D%220%200%2060%2060%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%3Cg%20fill%3D%22none%22%20fill-rule%3D%22evenodd%22%3E%3Cg%20fill%3D%22%23ffffff%22%20fill-opacity%3D%220.05%22%3E%3Cpath%20d%3D%22M36%2034v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6%2034v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6%204V0H4v4H0v2h4v4h2V6h4V4H6z%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E')] opacity-30"></div>
-        <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-400/20 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2"></div>
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-400/20 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2"></div>
-        
-        <div className="relative max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-          <div className="text-center">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-white/10 backdrop-blur-sm rounded-full text-white/90 text-xs font-medium mb-3">
-              <Heart className="w-4 h-4" />
-              Sistema de Citas Médicas
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-bold text-white mb-2 tracking-tight">
-              Sistema de Citas
-            </h1>
-            <h2 className="text-lg sm:text-xl font-semibold text-blue-100 mb-3">
-              Hospital José María Vargas
-            </h2>
-            <p className="text-sm sm:text-base text-blue-100 max-w-xl mx-auto mb-5">
-              Solicite su cita médica de forma rápida y sencilla.
-            </p>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                onClick={() => navigate('/solicitar-cita')}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-white text-blue-700 font-bold rounded-xl shadow-xl hover:bg-blue-50 hover:scale-[1.02] transition-all"
+      <main>
+        <section className="relative isolate overflow-hidden bg-gradient-to-br from-[#d6ecd5] via-[#e6f3e2] to-[#d1e9d3]">
+          <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_78%_20%,rgba(88,163,91,0.18),transparent_46%)]" />
+          <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16 lg:py-24">
+            <div className="max-w-2xl">
+              <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#b8d4b8] bg-white/75 px-3 py-1.5 text-xs font-semibold tracking-wide text-[#286238]">
+                <Heart className="h-4 w-4 text-[#388249]" />
+                Hospital Vargas de Caracas
+              </div>
+              <h1 className="text-4xl font-semibold leading-tight tracking-tight text-[#183d28] sm:text-5xl lg:text-5xl">
+                <span className="block">Un legado de cuidado.</span>
+                <span className="block text-[#328247]">Más cerca de ti.</span>
+              </h1>
+              <p className="mt-5 max-w-xl text-base leading-7 text-[#405c48] sm:text-lg">
+                Conoce el legado del Hospital Vargas y gestiona tus solicitudes de cita médica
+                de forma sencilla desde MediCitas.
+              </p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <button
+                  onClick={() => navigate('/solicitar-cita')}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#328247] px-5 py-3.5 font-bold text-white shadow-lg shadow-[#286238]/20 transition hover:bg-[#286b39]"
+                >
+                  <Calendar className="h-5 w-5" />
+                  Solicitar una cita
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() => navigate('/mis-citas')}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#78a67d] bg-white/75 px-5 py-3.5 font-semibold text-[#245333] transition hover:bg-white"
+                >
+                  <ClipboardList className="h-5 w-5" />
+                  Consultar mi solicitud
+                </button>
+              </div>
+              <a
+                href="#historia"
+                className="mt-8 inline-flex items-center gap-2 text-sm font-semibold text-[#286238] transition hover:text-[#173f25]"
               >
-                <Calendar className="w-5 h-5" />
-                Agendar Cita
-                <ArrowRight className="w-5 h-5" />
-              </button>
-              <button
-                onClick={() => navigate('/ingresar')}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-white/10 text-white font-semibold border border-white/40 rounded-xl hover:bg-white/20 transition-all"
+                Descubre nuestra historia
+                <ArrowDown className="h-4 w-4" />
+              </a>
+            </div>
+
+            <div className="relative mx-auto w-full max-w-md">
+              <div className="absolute -inset-4 rounded-[2rem] border border-white/10" />
+              <div className="relative overflow-hidden rounded-3xl border border-[#c6dec7] bg-white p-6 shadow-2xl shadow-[#326a3c]/15 sm:p-8">
+                <div className="absolute right-0 top-0 h-40 w-40 rounded-full bg-[#d6ead6] blur-3xl" />
+                <div className="relative flex min-h-72 flex-col items-center justify-center rounded-2xl border border-[#c6dec7] bg-[#f7fbf6] px-5 py-8 text-center">
+                  <img
+                    src="/images/logo-asociacion-clinicas-venezolanas.png"
+                    alt="Sello del Hospital Vargas de Caracas"
+                    className="h-40 w-40 object-contain sm:h-48 sm:w-48"
+                  />
+                  <p className="mt-4 text-xs font-bold uppercase tracking-[0.22em] text-[#328247]">
+                    Caracas · Venezuela
+                  </p>
+                  <p className="mt-1 text-sm text-slate-600">Tradición médica desde 1891</p>
+                </div>
+                <div className="relative mt-5 flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      MediCitas
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-slate-800">
+                      Tu próximo paso hacia la atención médica
+                    </p>
+                  </div>
+                  <Calendar className="h-9 w-9 shrink-0 rounded-xl bg-[#e0f0df] p-2 text-[#286238]" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="historia" className="scroll-mt-24 px-4 py-16 sm:px-6 sm:py-20">
+          <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
+            <div>
+              <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#38746d]">
+                Nuestra historia
+              </p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+                Un legado que sigue cuidando
+              </h2>
+              <p className="mt-4 leading-7 text-slate-600">
+                El Hospital Vargas forma parte de la memoria médica de Caracas. Su historia
+                combina atención a la comunidad y formación de generaciones de profesionales
+                de la salud.
+              </p>
+              <a
+                href="https://saber.ucv.ve/ojs/index.php/rev_gmc/article/view/17471"
+                target="_blank"
+                rel="noreferrer"
+                className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#28675f] underline decoration-[#9bbdb3] underline-offset-4 transition hover:text-[#173f3a]"
               >
-                <LogIn className="w-5 h-5" />
-                Ingresar
-              </button>
-              <button
-                onClick={() => navigate('/mis-citas')}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-white/10 text-white font-semibold border border-white/40 rounded-xl hover:bg-white/20 transition-all"
-              >
-                <ClipboardList className="w-5 h-5" />
-                Mis solicitudes
-              </button>
+                <BookOpen className="h-4 w-4" />
+                Leer reseña histórica de la UCV
+                <ArrowRight className="h-4 w-4" />
+              </a>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#e6f0e9] text-[#28675f]">
+                  <Landmark className="h-5 w-5" />
+                </div>
+                <p className="mt-5 text-2xl font-semibold text-slate-900">1891</p>
+                <h3 className="mt-1 font-semibold text-slate-800">Un hito en Caracas</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  La Gaceta Médica de Caracas recoge el inicio de la historia del Hospital
+                  Vargas en la ciudad.
+                </p>
+              </article>
+              <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f5efe0] text-[#94753c]">
+                  <BookOpen className="h-5 w-5" />
+                </div>
+                <h3 className="mt-5 font-semibold text-slate-800">Salud y enseñanza</h3>
+                <p className="mt-2 text-sm leading-6 text-slate-600">
+                  Desde el siglo XIX, el hospital ha estado vinculado con la enseñanza clínica
+                  de la Universidad Central de Venezuela.
+                </p>
+              </article>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Features Section */}
-      <section className="py-8 sm:py-10 bg-white">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6">
-          <div className="text-center mb-5">
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mb-1">
-              ¿Por qué usar MediCitas?
-            </h2>
-            <p className="text-sm text-slate-600 max-w-xl mx-auto">
-              Un sistema moderno y eficiente para gestionar sus citas médicas
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="text-center p-3 rounded-xl border border-slate-100">
-              <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center mx-auto mb-2">
-                <Calendar className="w-5 h-5 text-blue-600" />
-              </div>
-              <h3 className="text-sm font-semibold text-slate-900 mb-1">Reserva Fácil</h3>
-              <p className="text-slate-600 text-xs">
-                Agende su cita en minutos, seleccionando especialidad y turno.
+        <section className="border-y border-slate-200 bg-white px-4 py-14 sm:px-6">
+          <div className="mx-auto max-w-7xl">
+            <div className="mb-8 max-w-2xl">
+              <p className="text-sm font-bold uppercase tracking-[0.18em] text-[#38746d]">
+                MediCitas
               </p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
+                Un acceso más sencillo a tus citas
+              </h2>
             </div>
-
-            <div className="text-center p-3 rounded-xl border border-slate-100">
-              <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center mx-auto mb-2">
-                <Clock className="w-5 h-5 text-emerald-600" />
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-slate-200 p-5">
+                <Calendar className="h-5 w-5 text-[#38746d]" />
+                <h3 className="mt-4 font-semibold">Solicitud fácil</h3>
+                <p className="mt-1 text-sm leading-6 text-slate-600">
+                  Elige especialidad, fecha y horario disponible.
+                </p>
               </div>
-              <h3 className="text-sm font-semibold text-slate-900 mb-1">Disponibilidad Real</h3>
-              <p className="text-slate-600 text-xs">
-                Consulte horarios disponibles en tiempo real.
-              </p>
-            </div>
-
-            <div className="text-center p-3 rounded-xl border border-slate-100">
-              <div className="w-10 h-10 bg-purple-100 rounded-xl flex items-center justify-center mx-auto mb-2">
-                <Users className="w-5 h-5 text-purple-600" />
+              <div className="rounded-xl border border-slate-200 p-5">
+                <Clock className="h-5 w-5 text-[#38746d]" />
+                <h3 className="mt-4 font-semibold">Horarios disponibles</h3>
+                <p className="mt-1 text-sm leading-6 text-slate-600">
+                  Consulta los turnos habilitados antes de solicitar.
+                </p>
               </div>
-              <h3 className="text-sm font-semibold text-slate-900 mb-1">Gestión Integral</h3>
-              <p className="text-slate-600 text-xs">
-                Administre pacientes, médicos y citas desde un solo lugar.
-              </p>
-            </div>
-
-            <div className="text-center p-3 rounded-xl border border-slate-100">
-              <div className="w-10 h-10 bg-amber-100 rounded-xl flex items-center justify-center mx-auto mb-2">
-                <CheckCircle className="w-5 h-5 text-amber-600" />
+              <div className="rounded-xl border border-slate-200 p-5">
+                <Users className="h-5 w-5 text-[#38746d]" />
+                <h3 className="mt-4 font-semibold">Atención organizada</h3>
+                <p className="mt-1 text-sm leading-6 text-slate-600">
+                  El equipo administrativo revisa cada solicitud.
+                </p>
               </div>
-              <h3 className="text-sm font-semibold text-slate-900 mb-1">Confirmación Pendiente</h3>
-              <p className="text-slate-600 text-xs">
-                Su solicitud quedará pendiente hasta la revisión del administrador.
-              </p>
+              <div className="rounded-xl border border-slate-200 p-5">
+                <CheckCircle className="h-5 w-5 text-[#38746d]" />
+                <h3 className="mt-4 font-semibold">Seguimiento</h3>
+                <p className="mt-1 text-sm leading-6 text-slate-600">
+                  Revisa el estado de tu solicitud cuando quieras.
+                </p>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
-      {/* Footer */}
-      <footer className="bg-slate-900 text-white py-3">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-gradient-to-br from-blue-600 to-cyan-600 rounded-xl">
-                <Heart className="w-4 h-4 text-white" />
-              </div>
-              <div>
-                <span className="font-semibold">MediCitas</span>
-                <p className="text-xs text-slate-400">Hospital José María Vargas</p>
-              </div>
+      <footer className="bg-[#236b38] px-4 py-8 text-white sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-5 sm:flex-row">
+          <div className="flex items-center gap-3">
+            <img
+              src="/images/logo-asociacion-clinicas-venezolanas.png"
+              alt=""
+              className="h-10 w-10 object-contain"
+            />
+            <div>
+              <p className="font-semibold">Hospital Vargas de Caracas</p>
+              <p className="text-xs text-slate-300">MediCitas · Sistema de citas médicas</p>
             </div>
-            <p className="text-center text-sm text-slate-400 sm:text-right">
-              © {new Date().getFullYear()} Todos los derechos reservados.
-            </p>
           </div>
+          <p className="text-center text-xs text-slate-300 sm:text-right">
+            © {new Date().getFullYear()} · Información histórica: Gaceta Médica de Caracas, UCV
+          </p>
         </div>
       </footer>
     </div>
